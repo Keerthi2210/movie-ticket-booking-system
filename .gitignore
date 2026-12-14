@@ -1,0 +1,24 @@
+
+# Java / Spring Boot
+backend/movieticket/target/
+*.class
+
+# Node.js
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+application-local.properties
+
+# IDE files
+.idea/
+.vscode/
+*.iml
+
+# Operating system
+.DS_Store
+Thumbs.db
