@@ -63,4 +63,8 @@ public class BookingService {
 
         return bookingRepository.save(booking);
     }
+
+    public java.util.List<Booking> getBookingsByUser(Long userId) {
+        return bookingRepository.findByUserId(userId);
+    }
 }
