@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { getApiError } from "../services/api";
+import { registerUser, saveCurrentUser } from "../services/authService";
 
 function Register() {
   const navigate = useNavigate();
@@ -8,30 +10,26 @@ function Register() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleRegister(event) {
+  async function handleRegister(event) {
     event.preventDefault();
-
+    setError("");
     if (password.length < 6) {
       setError("Password must contain at least 6 characters.");
       return;
     }
 
-    const existingUser = JSON.parse(
-      localStorage.getItem("registeredUser") || "null"
-    );
-
-    if (existingUser?.email === email) {
-      setError("An account with this email already exists.");
-      return;
+    setSubmitting(true);
+    try {
+      const user = await registerUser({ name, email, password });
+      saveCurrentUser(user);
+      navigate("/home");
+    } catch (requestError) {
+      setError(getApiError(requestError));
+    } finally {
+      setSubmitting(false);
     }
-
-    localStorage.setItem(
-      "registeredUser",
-      JSON.stringify({ name, email, password })
-    );
-
-    navigate("/login");
   }
 
   return (
@@ -77,8 +75,8 @@ function Register() {
 
           {error && <p className="form-error">{error}</p>}
 
-          <button type="submit" className="primary-btn">
-            Create Account
+          <button type="submit" className="primary-btn" disabled={submitting}>
+            {submitting ? "Creating account..." : "Create Account"}
           </button>
         </form>
 

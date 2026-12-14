@@ -1,15 +1,51 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Navbar from "../components/Navbar";
-import movies from "../data/movies";
+import { getApiError } from "../services/api";
+import { getCurrentUser } from "../services/authService";
+import { createBooking } from "../services/bookingService";
+import { getMovieById } from "../services/movieService";
 
 function Booking() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const movie = movies.find((item) => item.id === Number(id));
-
+  const [movie, setMovie] = useState(null);
   const [selectedShow, setSelectedShow] = useState(null);
   const [tickets, setTickets] = useState(1);
+  const [loadedId, setLoadedId] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getMovieById(id)
+      .then((data) => {
+        if (active) {
+          setMovie(data);
+          setSelectedShow(null);
+          setTickets(1);
+          setError("");
+        }
+      })
+      .catch((requestError) => {
+        if (active) setError(getApiError(requestError));
+      })
+      .finally(() => {
+        if (active) setLoadedId(id);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  if (loadedId !== id) {
+    return <><Navbar /><main className="page-container"><p>Loading showtimes...</p></main></>;
+  }
+
+  if (error && !movie) {
+    return <><Navbar /><main className="page-container"><p className="form-error" role="alert">{error}</p></main></>;
+  }
 
   if (!movie) {
     return (
@@ -24,41 +60,32 @@ function Booking() {
   }
 
   const total = selectedShow ? selectedShow.price * tickets : 0;
+  const maxTickets = selectedShow
+    ? Math.min(10, selectedShow.availableSeats ?? 0)
+    : 10;
 
-  function confirmBooking() {
+  async function confirmBooking() {
     if (!selectedShow) {
-      alert("Please select a show time.");
+      setError("Please select a show time.");
       return;
     }
 
-    const user = JSON.parse(localStorage.getItem("user") || "null");
-
-    if (!user) {
+    const user = getCurrentUser();
+    if (!user?.id) {
       navigate("/login");
       return;
     }
 
-    const booking = {
-      id: Date.now(),
-      movieTitle: movie.title,
-      moviePoster: movie.poster,
-      showTime: selectedShow.time,
-      tickets,
-      total,
-      date: new Date().toLocaleDateString(),
-      email: user.email,
-    };
-
-    const existingBookings = JSON.parse(
-      localStorage.getItem("bookings") || "[]"
-    );
-
-    localStorage.setItem(
-      "bookings",
-      JSON.stringify([...existingBookings, booking])
-    );
-
-    navigate("/my-bookings");
+    setError("");
+    setSubmitting(true);
+    try {
+      await createBooking(user.id, selectedShow.id, tickets);
+      navigate("/my-bookings");
+    } catch (requestError) {
+      setError(getApiError(requestError));
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -85,20 +112,31 @@ function Booking() {
 
             <div className="booking-section">
               <h3>Select show time</h3>
-              <div className="show-grid">
+              {movie.shows.length ? <div className="show-grid">
                 {movie.shows.map((show) => (
                   <button
                     key={show.id}
+                    disabled={!show.availableSeats}
                     className={`show-option ${
                       selectedShow?.id === show.id ? "selected" : ""
                     }`}
-                    onClick={() => setSelectedShow(show)}
+                    onClick={() => {
+                      setSelectedShow(show);
+                      setTickets(1);
+                      setError("");
+                    }}
                   >
-                    <strong>{show.time}</strong>
+                    <strong>
+                      {new Date(show.time).toLocaleString([], {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </strong>
                     <span>₹{show.price} / ticket</span>
+                    <span>{show.availableSeats > 0 ? `${show.availableSeats} seats left` : "Sold out"}</span>
                   </button>
                 ))}
-              </div>
+              </div> : <p>No showtimes are available for this movie.</p>}
             </div>
 
             <div className="booking-section">
@@ -112,13 +150,15 @@ function Booking() {
                 </button>
                 <strong>{tickets}</strong>
                 <button
-                  onClick={() => setTickets(Math.min(10, tickets + 1))}
-                  disabled={tickets === 10}
+                onClick={() =>
+                  setTickets(Math.min(maxTickets, tickets + 1))
+                }
+                disabled={tickets === maxTickets || !selectedShow}
                 >
                   +
                 </button>
               </div>
-              <p className="muted-text">You can book up to 10 tickets.</p>
+              <p className="muted-text">Up to {maxTickets} tickets can be booked for this show.</p>
             </div>
           </section>
 
@@ -130,7 +170,14 @@ function Booking() {
             </div>
             <div className="summary-row">
               <span>Show time</span>
-              <strong>{selectedShow?.time || "Not selected"}</strong>
+              <strong>
+                {selectedShow
+                  ? new Date(selectedShow.time).toLocaleString([], {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })
+                  : "Not selected"}
+              </strong>
             </div>
             <div className="summary-row">
               <span>Tickets</span>
@@ -147,12 +194,13 @@ function Booking() {
               <strong>₹{total}</strong>
             </div>
 
+            {error && <p className="form-error" role="alert">{error}</p>}
             <button
               className="primary-btn full-width"
               onClick={confirmBooking}
-              disabled={!selectedShow}
+              disabled={!selectedShow || submitting || tickets > (selectedShow?.availableSeats ?? 0)}
             >
-              Confirm Booking
+              {submitting ? "Booking..." : "Confirm Booking"}
             </button>
             <p className="muted-text">
               Demo booking only. Online payment is not included.

@@ -1,10 +1,43 @@
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Navbar from "../components/Navbar";
-import movies from "../data/movies";
+import { getApiError } from "../services/api";
+import { getMovieById } from "../services/movieService";
 
 function MovieDetails() {
   const { id } = useParams();
-  const movie = movies.find((item) => item.id === Number(id));
+  const [movie, setMovie] = useState(null);
+  const [loadedId, setLoadedId] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getMovieById(id)
+      .then((data) => {
+        if (active) {
+          setMovie(data);
+          setError("");
+        }
+      })
+      .catch((requestError) => {
+        if (active) setError(getApiError(requestError));
+      })
+      .finally(() => {
+        if (active) setLoadedId(id);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  if (loadedId !== id) {
+    return <><Navbar /><div className="page-container"><p>Loading movie...</p></div></>;
+  }
+
+  if (error) {
+    return <><Navbar /><div className="page-container"><p className="form-error" role="alert">{error}</p></div></>;
+  }
 
   if (!movie) {
     return (
@@ -27,20 +60,24 @@ function MovieDetails() {
       <main className="details-page">
         <div
           className="details-banner"
-          style={{ backgroundImage: `url(${movie.banner})` }}
+          style={movie.banner ? { backgroundImage: `url(${movie.banner})` } : undefined}
         >
           <div className="details-banner-overlay" />
         </div>
 
         <div className="details-content">
-          <img src={movie.poster} alt={movie.title} className="details-poster" />
+          {movie.poster ? (
+            <img src={movie.poster} alt={movie.title} className="details-poster" />
+          ) : (
+            <div className="details-poster details-poster-placeholder">Poster unavailable</div>
+          )}
 
           <div className="details-info">
             <p className="eyebrow">MOVIE DETAILS</p>
             <h1>{movie.title}</h1>
 
             <div className="details-meta">
-              <span>★ {movie.rating}</span>
+              {movie.rating && <span>★ {movie.rating}</span>}
               <span>{movie.genre}</span>
               <span>{movie.duration}</span>
               <span>{movie.language}</span>

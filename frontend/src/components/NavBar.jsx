@@ -1,11 +1,12 @@
 import { Link, useNavigate } from "react-router-dom";
+import { clearCurrentUser, getCurrentUser } from "../services/authService";
 
 function Navbar() {
   const navigate = useNavigate();
-  const user = JSON.parse(localStorage.getItem("user"));
+  const user = getCurrentUser();
 
   function handleLogout() {
-    localStorage.removeItem("user");
+    clearCurrentUser();
     navigate("/login");
   }
 

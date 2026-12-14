@@ -1,10 +1,32 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Navbar from "../components/Navbar";
 import MovieCard from "../components/MovieCard";
-import movies from "../data/movies";
+import { getApiError } from "../services/api";
+import { getMovies } from "../services/movieService";
 
 function Home() {
+  const [movies, setMovies] = useState([]);
   const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getMovies()
+      .then((data) => {
+        if (active) setMovies(data);
+      })
+      .catch((requestError) => {
+        if (active) setError(getApiError(requestError));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredMovies = movies.filter((movie) =>
     `${movie.title} ${movie.genre}`
@@ -47,7 +69,11 @@ function Home() {
             />
           </div>
 
-          {filteredMovies.length > 0 ? (
+          {loading ? (
+            <p className="request-state">Loading movies...</p>
+          ) : error ? (
+            <p className="request-state form-error" role="alert">{error}</p>
+          ) : filteredMovies.length > 0 ? (
             <div className="movie-grid">
               {filteredMovies.map((movie) => (
                 <MovieCard key={movie.id} movie={movie} />

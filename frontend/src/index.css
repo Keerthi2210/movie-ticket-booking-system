@@ -388,6 +388,27 @@ p {
   transition: transform 0.3s;
 }
 
+.movie-poster-placeholder {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.details-poster-placeholder {
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  color: var(--muted);
+  background: var(--surface-light);
+  text-align: center;
+}
+
+.request-state {
+  padding: 40px 0;
+  text-align: center;
+}
+
 .movie-card:hover .movie-poster {
   transform: scale(1.04);
 }

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { getApiError } from "../services/api";
+import { loginUser, saveCurrentUser } from "../services/authService";
 
 function Login() {
   const navigate = useNavigate();
@@ -7,37 +9,21 @@ function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleLogin(event) {
+  async function handleLogin(event) {
     event.preventDefault();
-
-    if (!email || !password) {
-      setError("Please enter your email and password.");
-      return;
-    }
-
-    const registeredUser = JSON.parse(
-      localStorage.getItem("registeredUser") || "null"
-    );
-
-    if (
-      registeredUser &&
-      registeredUser.email === email &&
-      registeredUser.password === password
-    ) {
-      localStorage.setItem(
-        "user",
-        JSON.stringify({
-          name: registeredUser.name,
-          email: registeredUser.email,
-        })
-      );
-
+    setError("");
+    setSubmitting(true);
+    try {
+      const user = await loginUser({ email, password });
+      saveCurrentUser(user);
       navigate("/home");
-      return;
+    } catch (requestError) {
+      setError(getApiError(requestError));
+    } finally {
+      setSubmitting(false);
     }
-
-    setError("Account not found. Please register first.");
   }
 
   return (
@@ -74,8 +60,8 @@ function Login() {
 
           {error && <p className="form-error">{error}</p>}
 
-          <button type="submit" className="primary-btn">
-            Sign In
+          <button type="submit" className="primary-btn" disabled={submitting}>
+            {submitting ? "Signing in..." : "Sign In"}
           </button>
         </form>
 

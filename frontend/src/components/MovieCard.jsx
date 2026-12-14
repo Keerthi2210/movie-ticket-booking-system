@@ -4,13 +4,17 @@ function MovieCard({ movie }) {
   return (
     <article className="movie-card">
       <Link to={`/movie/${movie.id}`} className="poster-link">
-        <img
-          src={movie.poster}
-          alt={movie.title}
-          className="movie-poster"
-        />
+        {movie.poster ? (
+          <img
+            src={movie.poster}
+            alt={movie.title}
+            className="movie-poster"
+          />
+        ) : (
+          <span className="movie-poster-placeholder">Poster unavailable</span>
+        )}
 
-        <span className="rating">★ {movie.rating}</span>
+        {movie.rating && <span className="rating">★ {movie.rating}</span>}
       </Link>
 
       <div className="movie-card-info">
